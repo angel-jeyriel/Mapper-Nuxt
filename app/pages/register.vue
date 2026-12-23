@@ -8,11 +8,22 @@ const pending = ref(false)
 const error = ref('')
 
 function messageFor(failure: unknown) {
-  const data = (failure as { data?: { message?: string; errors?: Record<string, string | string[]> } })?.data
+  const error = failure as {
+    data?: { message?: string; error?: string; errors?: Record<string, string | string[]> }
+    message?: string
+    statusCode?: number
+    statusMessage?: string
+  }
+  const data = error?.data
   const first = Object.values(data?.errors ?? {})[0]
   if (typeof first === 'string') return first
   if (Array.isArray(first)) return first[0] ?? 'Please check your details.'
-  return data?.message ?? 'Account creation failed. Please check your details and try again.'
+  if (data?.message) return data.message
+  if (data?.error) return data.error
+  if (error?.statusCode || error?.statusMessage) {
+    return `Registration request failed (${error.statusCode ?? 'HTTP'} ${error.statusMessage ?? ''}). Check the Go backend response/logs.`
+  }
+  return error?.message ?? 'Account creation failed. Please check your details and try again.'
 }
 
 async function submit() {

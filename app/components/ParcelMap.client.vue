@@ -49,8 +49,11 @@ onMounted(() => {
   })
   map.addControl(draw, 'top-left')
 
-  map.on('error', () => {
-    mapError.value = 'Map tiles could not be loaded. Check the MapTiler key and its allowed origins.'
+  map.on('error', (event) => {
+    const status = (event.error as Error & { status?: number }).status
+    mapError.value = status
+      ? `Map tiles could not be loaded (HTTP ${status}). Check that this page host is allowed for the MapTiler key.`
+      : 'Map tiles could not be loaded. Check the browser console for the MapTiler request error.'
   })
 
   map.once('load', () => {
