@@ -60,6 +60,29 @@ onMounted(() => {
     const terraDraw = draw?.getTerraDrawInstance()
     if (!terraDraw) return
 
+    terraDraw.setModeStyles('polygon', {
+      fillColor: '#f4c542',
+      fillOpacity: 0.2,
+      outlineColor: '#ff3b30',
+      outlineOpacity: 1,
+      outlineWidth: 4,
+      coordinatePointColor: '#ffffff',
+      coordinatePointWidth: 8,
+      coordinatePointOutlineColor: '#173d2a',
+      coordinatePointOutlineWidth: 2
+    })
+    terraDraw.setModeStyles('select', {
+      selectedPolygonColor: '#f4c542',
+      selectedPolygonFillOpacity: 0.2,
+      selectedPolygonOutlineColor: '#ff3b30',
+      selectedPolygonOutlineOpacity: 1,
+      selectedPolygonOutlineWidth: 4,
+      selectedPointColor: '#ffffff',
+      selectedPointWidth: 9,
+      selectedPointOutlineColor: '#173d2a',
+      selectedPointOutlineWidth: 2
+    })
+
     const syncGeometry = () => {
       const polygons = terraDraw.getSnapshot().filter((feature): feature is Feature<Polygon> => feature.geometry.type === 'Polygon')
       if (polygons.length > 1) {

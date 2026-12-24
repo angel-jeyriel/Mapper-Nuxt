@@ -30,11 +30,7 @@ function formatArea(value: number | string) {
 }
 
 function errorMessage(failure: unknown, fallback: string) {
-  const data = (failure as { data?: { message?: string; errors?: Record<string, string | string[]> } })?.data
-  const first = Object.values(data?.errors ?? {})[0]
-  if (typeof first === 'string') return first
-  if (Array.isArray(first)) return first[0] ?? fallback
-  return data?.message ?? fallback
+  return mapperApiErrorMessage(failure, fallback)
 }
 
 onMounted(async () => {

@@ -7,11 +7,7 @@ const pending = ref(false)
 const error = ref('')
 
 function messageFor(failure: unknown) {
-  const data = (failure as { data?: { message?: string; errors?: Record<string, string | string[]> } })?.data
-  const first = Object.values(data?.errors ?? {})[0]
-  if (typeof first === 'string') return first
-  if (Array.isArray(first)) return first[0] ?? 'Please check your details.'
-  return data?.message ?? 'Sign in failed. Please check your details and try again.'
+  return mapperApiErrorMessage(failure, 'Sign in failed. Please check your details and try again.')
 }
 
 async function submit() {

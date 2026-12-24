@@ -4,6 +4,25 @@
 
 type WriteMethod = 'POST' | 'PUT' | 'DELETE'
 
+export function mapperApiErrorMessage(failure: unknown, fallback: string) {
+  const error = failure as {
+    data?: { message?: string; error?: string; errors?: Record<string, string | string[]> }
+    message?: string
+    statusCode?: number
+    statusMessage?: string
+  }
+  const data = error?.data
+  const first = Object.values(data?.errors ?? {})[0]
+  if (typeof first === 'string') return first
+  if (Array.isArray(first)) return first[0] ?? fallback
+  if (data?.message) return data.message
+  if (data?.error) return data.error
+  if (error?.statusCode || error?.statusMessage) {
+    return `${error.statusCode ?? 'Request'} ${error.statusMessage ?? 'failed'}`
+  }
+  return error?.message || fallback
+}
+
 export function useMapperApi() {
   const config = useRuntimeConfig()
   const apiBase = String(config.public.apiBase).replace(/\/$/, '')
