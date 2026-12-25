@@ -10,6 +10,7 @@ import type { ParcelGeometry } from '~/types/parcel'
 const props = defineProps<{
   geometry: ParcelGeometry | null
   maptilerKey: string
+  manualEditing: boolean
 }>()
 
 const emit = defineEmits<{
@@ -38,6 +39,7 @@ onMounted(() => {
     open: true
   })
   map.addControl(draw, 'top-left')
+  if (!props.manualEditing) draw.deactivate()
 
   map.once('load', () => {
     const terraDraw = draw?.getTerraDrawInstance()
@@ -98,6 +100,12 @@ onMounted(() => {
 
     syncGeometry()
   })
+})
+
+watch(() => props.manualEditing, (enabled) => {
+  if (!draw) return
+  if (enabled) draw.activate()
+  else draw.deactivate()
 })
 
 onBeforeUnmount(() => {

@@ -4,6 +4,18 @@ import type { Parcel, ParcelGeometry } from '~/types/parcel'
 
 const { user, loadUser, logout } = useMapperAuth()
 const { parcels, load, create, update, remove } = useMapperParcels()
+const {
+  status: liveStatus,
+  latestCorner,
+  corners: liveCorners,
+  error: liveError,
+  start: startLocation,
+  stopWatching,
+  markCorner,
+  undoCorner,
+  clearCorners,
+  finish: finishCapture
+} = useLiveMapper()
 const config = useRuntimeConfig()
 const maptilerKey = String(config.public.maptilerKey || '')
 const loading = ref(true)
@@ -12,13 +24,14 @@ const deleting = ref(false)
 const name = ref('')
 const geometry = ref<ParcelGeometry | null>(null)
 const selectedId = ref<number | null>(null)
+const captureMode = ref<'manual' | 'live'>('manual')
 const draftVersion = ref(0)
 const multiplePolygons = ref(false)
 const message = ref('')
 const error = ref('')
 const editingParcel = computed(() => parcels.value.find(parcel => parcel.id === selectedId.value) ?? null)
 const mapKey = computed(() => selectedId.value === null ? `new-${draftVersion.value}` : `parcel-${selectedId.value}`)
-const mapGeometry = computed(() => editingParcel.value?.geometry ?? null)
+const mapGeometry = computed(() => geometry.value ?? editingParcel.value?.geometry ?? null)
 const areaEstimate = computed(() => geometry.value ? areaInSquareMeters(geometry.value) : null)
 
 function areaInSquareMeters(value: ParcelGeometry) {
@@ -46,6 +59,8 @@ onMounted(async () => {
 })
 
 function newParcel() {
+  clearCorners()
+  captureMode.value = 'manual'
   selectedId.value = null
   name.value = ''
   geometry.value = null
@@ -56,12 +71,36 @@ function newParcel() {
 }
 
 function selectParcel(parcel: Parcel) {
+  clearCorners()
+  captureMode.value = 'manual'
   selectedId.value = parcel.id
   name.value = parcel.name
   geometry.value = parcel.geometry
   multiplePolygons.value = false
   message.value = ''
   error.value = ''
+}
+
+function startLiveMapper() {
+  if (captureMode.value !== 'live') {
+    clearCorners()
+    geometry.value = null
+    multiplePolygons.value = false
+    draftVersion.value++
+  }
+  captureMode.value = 'live'
+  startLocation()
+}
+
+function finishLiveMapper() {
+  const boundary = finishCapture()
+  if (!boundary) return
+
+  geometry.value = boundary
+  multiplePolygons.value = false
+  captureMode.value = 'manual'
+  draftVersion.value++
+  message.value = 'GPS boundary ready. Review it on the map, then save the parcel.'
 }
 
 function updateDraft(value: { geometry: ParcelGeometry | null; multiple: boolean }) {
@@ -121,6 +160,8 @@ async function signOut() {
     error.value = errorMessage(failure, 'Could not sign out.')
   }
 }
+
+onBeforeUnmount(() => stopWatching())
 </script>
 
 <template>
@@ -171,6 +212,34 @@ async function signOut() {
         <p v-else class="empty-list">No parcels saved yet. Start by drawing one.</p>
 
         <div class="editor">
+          <div class="capture-mode" role="group" aria-label="Choose boundary capture method">
+            <button type="button" :class="{ active: captureMode === 'manual' }" :aria-pressed="captureMode === 'manual'" @click="captureMode = 'manual'; stopWatching()">Draw on map</button>
+            <button type="button" :class="{ active: captureMode === 'live' }" :aria-pressed="captureMode === 'live'" @click="startLiveMapper">Live Mapper</button>
+          </div>
+
+          <section v-if="captureMode === 'live'" class="live-capture" aria-label="Live Mapper controls">
+            <div class="live-capture-heading">
+              <strong>Capture parcel corners</strong>
+              <span v-if="liveStatus === 'locating'">Getting a location fix…</span>
+              <span v-else-if="latestCorner">Location ready · about {{ formatArea(latestCorner.accuracyM) }} m accuracy</span>
+              <span v-else>Start location to capture a corner.</span>
+            </div>
+            <p class="live-capture-note">Device location is approximate. Wait for the accuracy value to settle, then mark each corner yourself.</p>
+            <div class="live-capture-actions">
+              <button class="primary-button" type="button" :disabled="liveStatus !== 'ready' || !latestCorner" @click="markCorner">Mark corner</button>
+              <button class="secondary-button" type="button" :disabled="!liveCorners.length" @click="undoCorner">Undo</button>
+              <button class="secondary-button" type="button" @click="clearCorners">Clear</button>
+            </div>
+            <p class="live-corner-count" aria-live="polite">{{ liveCorners.length }} corner{{ liveCorners.length === 1 ? '' : 's' }} marked</p>
+            <ol v-if="liveCorners.length" class="live-corner-list">
+              <li v-for="(corner, index) in liveCorners" :key="`${corner.capturedAt}-${index}`">
+                Corner {{ index + 1 }} · {{ formatArea(corner.accuracyM) }} m accuracy
+              </li>
+            </ol>
+            <p v-if="liveError" class="error" role="alert">{{ liveError }}</p>
+            <button class="primary-button finish-live-button" type="button" :disabled="liveCorners.length < 3" @click="finishLiveMapper">Finish boundary</button>
+          </section>
+
           <div class="editor-heading">
             <div>
               <p class="eyebrow">{{ selectedId === null ? 'NEW PARCEL' : 'EDIT PARCEL' }}</p>
@@ -208,6 +277,7 @@ async function signOut() {
             :key="mapKey"
             :geometry="mapGeometry"
             :maptiler-key="maptilerKey"
+            :manual-editing="captureMode === 'manual'"
             @change="updateDraft"
           />
           <template #fallback><div class="map-loading">Opening map...</div></template>
@@ -243,6 +313,18 @@ h2 { margin-bottom: 0; font-size: 1.05rem; letter-spacing: -.02em; }
 .parcel-copy small { color: #718077; font-size: .73rem; }
 .empty-list { margin: .2rem 0; padding: .8rem; border-radius: .6rem; background: #f6f8f6; color: #738077; font-size: .82rem; line-height: 1.5; }
 .editor { display: grid; gap: .55rem; margin-top: auto; padding-top: 1rem; border-top: 1px solid #e6ece6; }
+.capture-mode { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: .6rem; background: #f1f5f1; }
+.capture-mode button { min-height: 2.3rem; border: 0; border-radius: .4rem; background: transparent; color: #526158; font: inherit; font-size: .78rem; font-weight: 650; cursor: pointer; }
+.capture-mode button.active { background: #fff; color: #285c40; box-shadow: 0 .1rem .35rem #10231914; }
+.live-capture { display: grid; gap: .5rem; padding: .75rem; border: 1px solid #d8e5da; border-radius: .65rem; background: #f7faf7; }
+.live-capture-heading { display: grid; gap: .15rem; }
+.live-capture-heading strong { color: #285c40; font-size: .84rem; }
+.live-capture-heading span, .live-capture-note, .live-corner-count { margin: 0; color: #66756a; font-size: .72rem; line-height: 1.4; }
+.live-capture-note { margin: 0; }
+.live-capture-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.live-capture-actions button { min-height: 2.2rem; padding: 0 .6rem; font-size: .73rem; }
+.live-corner-list { display: grid; gap: .15rem; max-height: 5rem; margin: 0; padding-left: 1.15rem; overflow-y: auto; color: #536158; font-size: .69rem; }
+.finish-live-button { min-height: 2.3rem; font-size: .75rem; }
 .editor-heading { margin-bottom: .2rem; }
 .editor label { color: #3b4940; font-size: .8rem; font-weight: 650; }
 .editor input { width: 100%; height: 2.7rem; padding: 0 .75rem; border: 1px solid #cbd6cd; border-radius: .5rem; font: inherit; font-size: .9rem; }
