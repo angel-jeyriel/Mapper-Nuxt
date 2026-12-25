@@ -4,6 +4,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   devServer: { host: 'mapper-go.test' },
+  vite: {
+    optimizeDeps: {
+      exclude: ['maplibre-gl']
+    }
+  },
   runtimeConfig: {
     public: {
       apiBase: 'http://localhost:8000',

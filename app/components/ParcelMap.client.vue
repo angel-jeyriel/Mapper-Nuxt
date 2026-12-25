@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
+import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Feature, Polygon } from 'geojson'
 import { MaplibreTerradrawControl } from '@watergis/maplibre-gl-terradraw'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -16,27 +17,16 @@ const emit = defineEmits<{
 }>()
 
 const container = ref<HTMLElement | null>(null)
-const mapError = ref('')
 let map: MapLibreMap | null = null
 let draw: MaplibreTerradrawControl | null = null
 
 onMounted(() => {
   if (!container.value || !props.maptilerKey) return
+  setWorkerUrl(mapLibreWorkerUrl)
 
   map = new MapLibreMap({
     container: container.value,
-    style: {
-      version: 8,
-      sources: {
-        satellite: {
-          type: 'raster',
-          url: `https://api.maptiler.com/tiles/satellite-v2/tiles.json?key=${encodeURIComponent(props.maptilerKey)}`,
-          tileSize: 512,
-          attribution: '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a>'
-        }
-      },
-      layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }]
-    },
+    style: `https://api.maptiler.com/maps/hybrid/style.json?key=${encodeURIComponent(props.maptilerKey)}`,
     center: [0, 18],
     zoom: 2,
     attributionControl: true
@@ -48,13 +38,6 @@ onMounted(() => {
     open: true
   })
   map.addControl(draw, 'top-left')
-
-  map.on('error', (event) => {
-    const status = (event.error as Error & { status?: number }).status
-    mapError.value = status
-      ? `Map tiles could not be loaded (HTTP ${status}). Check that this page host is allowed for the MapTiler key.`
-      : 'Map tiles could not be loaded. Check the browser console for the MapTiler request error.'
-  })
 
   map.once('load', () => {
     const terraDraw = draw?.getTerraDrawInstance()
@@ -127,6 +110,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="map-shell">
+    <details class="map-instructions">
+      <summary>How to draw a parcel</summary>
+      <div class="map-instructions-copy">
+        <span>Choose the polygon tool, click each corner, then double-click the last point to finish.</span>
+        <span>Choose select to move the boundary or drag its white corner handles.</span>
+      </div>
+    </details>
     <div v-if="!maptilerKey" class="map-placeholder">
       <strong>Satellite map needs a MapTiler key</strong>
       <span>Set NUXT_PUBLIC_MAPTILER_KEY in Mapper-Nuxt/.env.</span>
@@ -142,17 +132,18 @@ onBeforeUnmount(() => {
     >
       <img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler">
     </a>
-    <p v-if="mapError" class="map-error" role="status">{{ mapError }}</p>
   </div>
 </template>
 
 <style scoped>
 .map-shell { position: relative; height: 100%; min-height: 32rem; overflow: hidden; border-radius: 1rem; background: #dce5dc; }
 .map-canvas { position: absolute; inset: 0; }
+.map-instructions { position: absolute; z-index: 2; left: max(.65rem, calc(100% - 15.65rem)); bottom: .65rem; width: fit-content; max-width: calc(100% - 1.3rem); border: 1px solid #dce4dc; border-radius: .5rem; background: #fff; color: #35483b; box-shadow: 0 .2rem .8rem #10231920; font: .64rem/1.4 Inter, ui-sans-serif, system-ui, sans-serif; }
+.map-instructions summary { padding: .45rem .6rem; color: #285c40; font-weight: 700; cursor: pointer; }
+.map-instructions-copy { display: grid; gap: .2rem; padding: 0 .6rem .5rem; color: #5f6d63; }
 .map-placeholder { position: absolute; z-index: 2; top: 1rem; left: 1rem; display: grid; gap: .35rem; max-width: 20rem; padding: .9rem 1rem; border-radius: .65rem; background: #fff; color: #26372d; box-shadow: 0 .3rem 1.2rem #10231920; font: .85rem/1.4 Inter, ui-sans-serif, system-ui, sans-serif; }
 .map-placeholder span { color: #68776d; }
 .maptiler-logo { position: absolute; z-index: 2; bottom: 2.5rem; left: .6rem; width: 5.6rem; padding: .3rem .45rem; border-radius: .25rem; background: #fff; }
 .maptiler-logo img { display: block; width: 100%; height: auto; }
-.map-error { position: absolute; z-index: 3; top: 1rem; right: 1rem; max-width: 21rem; padding: .7rem .9rem; border-radius: .55rem; background: #fff; color: #9a2d2d; font: .85rem/1.4 Inter, ui-sans-serif, system-ui, sans-serif; }
 :deep(.maplibregl-ctrl-group) { overflow: hidden; border-radius: .55rem; box-shadow: 0 .2rem 1rem #10231926; }
 </style>
