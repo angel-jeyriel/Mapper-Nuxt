@@ -278,13 +278,13 @@ It provides the REST API, authentication, parcel management, and PostGIS-powered
 
 The planned development milestones include:
 
-- [✅] Establish frontend/backend API communication.
-- [✅] Implement user registration and authentication.
-- [✅] Integrate an interactive satellite map.
-- [✅] Implement boundary plotting and polygon editing.
-- [✅] Add live area estimation.
-- [✅] Implement parcel creation and management.
-- [✅] Integrate backend geospatial validation and area calculations.
+- [x] Establish frontend/backend API communication.
+- [x] Implement user registration and authentication.
+- [x] Integrate an interactive satellite map.
+- [x] Implement boundary plotting and polygon editing.
+- [x] Add live area estimation.
+- [x] Implement parcel creation and management.
+- [x] Integrate backend geospatial validation and area calculations.
 - [ ] Implement comprehensive application tests.
 - [ ] Prepare production deployment.
 
