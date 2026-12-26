@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import { Map as MapLibreMap, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Feature, Polygon } from 'geojson'
 import { MaplibreTerradrawControl } from '@watergis/maplibre-gl-terradraw'
@@ -68,16 +68,33 @@ onMounted(() => {
       selectedPointOutlineWidth: 2
     })
 
+    map?.addSource('mapper-boundary-display', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: props.geometry ? [{ type: 'Feature', id: 'parcel-boundary', properties: {}, geometry: props.geometry }] : [] }
+    })
+    map?.addLayer({
+      id: 'mapper-boundary-fill',
+      type: 'fill',
+      source: 'mapper-boundary-display',
+      paint: { 'fill-color': '#f4c542', 'fill-opacity': 0.2 }
+    })
+    map?.addLayer({
+      id: 'mapper-boundary-outline',
+      type: 'line',
+      source: 'mapper-boundary-display',
+      paint: { 'line-color': '#ff3b30', 'line-width': 4 }
+    })
+
     const syncGeometry = () => {
       const polygons = terraDraw.getSnapshot().filter((feature): feature is Feature<Polygon> => feature.geometry.type === 'Polygon')
+      const displaySource = map?.getSource('mapper-boundary-display') as GeoJSONSource | undefined
+      displaySource?.setData({ type: 'FeatureCollection', features: polygons })
       if (polygons.length > 1) {
         emit('change', { geometry: null, multiple: true })
         return
       }
       emit('change', { geometry: polygons[0]?.geometry ?? null, multiple: false })
     }
-
-    terraDraw.on('change', syncGeometry)
 
     if (props.geometry) {
       terraDraw.addFeatures([{
@@ -98,7 +115,7 @@ onMounted(() => {
       }
     }
 
-    syncGeometry()
+    terraDraw.on('change', syncGeometry)
   })
 })
 
